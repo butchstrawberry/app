@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>IronDaily</title>
+
+  <!-- iPhone PWA / Home Screen Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="IronDaily" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            app: {
+              bg: '#0f172a',
+              surface: '#1e293b',
+              card: '#182436',
+              border: '#334155',
+              accent: '#35a7ff',
+              accentHover: '#2295eb',
+              success: '#10b981',
+              danger: '#ef4444',
+              warn: '#f59e0b',
+              muted: '#94a3b8'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'San Francisco', 'Segoe UI', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* iOS Safe Area & Mobile Polish */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      background-color: #020617;
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overscroll-behavior-y: none;
+    }
+
+    /* Hide scrollbar cleanly while keeping scrollability */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* App Container */
+    #app-shell {
+      background-color: #0f172a;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 40px rgba(0,0,0,0.6);
+    }
+
+    .safe-top { padding-top: calc(var(--sat) + 12px); }
+    .safe-bottom { padding-bottom: calc(var(--sab) + 10px); }
+    .content-pad-bottom { padding-bottom: calc(var(--sab) + 92px); }
+
+    /* Smooth Animations */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.4; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-up { animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out; }
+
+    /* Completed Set Row Transition */
+    .set-row {
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .set-row-done {
+      background-color: rgba(16, 185, 129, 0.16) !important;
+    }
+    .set-row-done input {
+      color: #6ee7b7 !important;
+    }
+
+    /* Number input cleanup */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Main Mobile Shell -->
+  <div id="app-shell">
+
+    <!-- Top Header -->
+    <header id="main-header" class="safe-top sticky top-0 z-20 bg-app-bg/90 backdrop-blur-md border-b border-app-border/60 px-4 pb-3 flex items-center justify-between">
+      <div>
+        <h1 id="header-title" class="text-xl font-bold tracking-tight text-white">Today</h1>
+        <p id="header-subtitle" class="text-xs text-app-muted font-medium mt-0.5"></p>
+      </div>
+      <div id="header-action"></div>
+    </header>
+
+    <!-- Scrollable Main Content -->
+    <main id="main-content" class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 content-pad-bottom">
+      <!-- Dynamic view injected by JS -->
+    </main>
+
+    <!-- Active Workout Floating Mini-Bar (shown if user minimizes or switches tabs during workout) -->
+    <div id="active-workout-bar" class="hidden fixed bottom-[76px] left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[456px] z-30 bg-app-surface border border-app-accent/60 rounded-2xl px-4 py-2.5 shadow-2xl flex items-center justify-between cursor-pointer" onclick="openActiveWorkoutView()">
+      <div class="flex items-center gap-3">
+        <span class="w-2.5 h-2.5 rounded-full bg-app-success animate-pulse"></span>
+        <div>
+          <div id="mini-workout-name" class="text-sm font-bold text-white leading-tight">Active Workout</div>
+          <div id="mini-workout-timer" class="text-xs text-app-accent font-mono font-semibold">00:00</div>
+        </div>
+      </div>
+      <span class="text-xs font-bold text-app-accent bg-app-accent/15 px-3 py-1.5 rounded-lg">Resume</span>
+    </div>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 bg-app-bg/95 backdrop-blur-lg border-t border-app-border/70 safe-bottom pt-2 px-2">
+      <div class="grid grid-cols-4 gap-1">
+        <button data-tab="today" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-app-accent">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="text-[10px] font-semibold mt-1">Today</span>
+        </button>
+        <button data-tab="workouts" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-app-muted">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5v9m10.5-9v9M3.75 9.75v4.5m16.5-4.5v4.5M6.75 12h10.5"/></svg>
+          <span class="text-[10px] font-semibold mt-1">Workouts</span>
+        </button>
+        <button data-tab="tasks" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-app-muted">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM3.75 12h.007v.008H3.75V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm-.375 5.25h.007v.008H3.75v-.008zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z"/></svg>
+          <span class="text-[10px] font-semibold mt-1">Tasks</span>
+        </button>
+        <button data-tab="history" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-app-muted">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span class="text-[10px] font-semibold mt-1">History</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Full-Screen Strong-Style Active Workout Overlay -->
+    <div id="active-workout-overlay" class="hidden fixed inset-0 z-40 bg-app-bg max-w-[480px] mx-auto flex flex-col animate-slide-up">
+      <!-- Top Bar -->
+      <div class="safe-top px-4 pb-3 border-b border-app-border/70 bg-app-card flex items-center justify-between">
+        <button onclick="minimizeActiveWorkout()" class="p-2 -ml-2 text-app-muted hover:text-white rounded-xl" title="Minimize">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+        </button>
+        <div class="text-center flex-1 mx-2">
+          <input id="active-workout-title" type="text" class="bg-transparent text-center font-bold text-white text-base w-full focus:outline-none focus:ring-1 focus:ring-app-accent rounded-lg px-1" value="Workout" />
+          <div id="active-workout-timer" class="text-xs font-mono text-app-accent font-semibold mt-0.5">00:00</div>
+        </div>
+        <button onclick="finishWorkout()" class="bg-app-success hover:bg-emerald-500 text-slate-950 font-bold text-sm px-4 py-1.5 rounded-xl transition-colors">
+          Finish
+        </button>
+      </div>
+
+      <!-- Built-In Rest Timer Bar -->
+      <div id="rest-timer-bar" class="bg-app-surface/90 border-b border-app-border/60 px-4 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-app-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z"/></svg>
+          <span id="rest-timer-display" class="font-mono text-sm font-bold text-white">Rest: Off</span>
+        </div>
+        <div id="rest-timer-controls" class="flex items-center gap-1.5">
+          <button onclick="startRestTimer(60)" class="text-[11px] font-semibold bg-app-bg border border-app-border px-2 py-1 rounded-lg hover:border-app-accent">60s</button>
+          <button onclick="startRestTimer(90)" class="text-[11px] font-semibold bg-app-bg border border-app-border px-2 py-1 rounded-lg hover:border-app-accent">90s</button>
+          <button onclick="startRestTimer(120)" class="text-[11px] font-semibold bg-app-bg border border-app-border px-2 py-1 rounded-lg hover:border-app-accent">120s</button>
+        </div>
+        <div id="rest-timer-active-controls" class="hidden flex items-center gap-1.5">
+          <button onclick="adjustRestTimer(-15)" class="text-[11px] font-bold bg-app-bg border border-app-border px-2 py-1 rounded-lg">-15s</button>
+          <button onclick="adjustRestTimer(15)" class="text-[11px] font-bold bg-app-bg border border-app-border px-2 py-1 rounded-lg">+15s</button>
+          <button onclick="stopRestTimer()" class="text-[11px] font-bold bg-red-500/20 text-red-400 px-2 py-1 rounded-lg">Skip</button>
+        </div>
+      </div>
+
+      <!-- Rest Progress Line -->
+      <div class="w-full h-1 bg-app-bg">
+        <div id="rest-progress-bar" class="h-full bg-app-accent transition-all duration-300" style="width: 0%"></div>
+      </div>
+
+      <!-- Active Exercises List -->
+      <div id="active-exercises-container" class="flex-1 overflow-y-auto no-scrollbar px-3 pt-3 pb-24 space-y-4">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Bottom Actions -->
+      <div class="safe-bottom px-4 pt-2 border-t border-app-border/60 bg-app-card flex items-center gap-3">
+        <button onclick="openExercisePickerModal()" class="flex-1 bg-app-accent/15 hover:bg-app-accent/25 text-app-accent font-bold text-sm py-3 rounded-xl border border-app-accent/30 transition-colors">
+          + Add Exercise
+        </button>
+        <button onclick="confirmCancelWorkout()" class="bg-red-500/15 hover:bg-red-500/25 text-red-400 font-semibold text-sm px-4 py-3 rounded-xl border border-red-500/30 transition-colors">
+          Cancel
+        </button>
+      </div>
+    </div>
+
+    <!-- Reusable Modal Overlay -->
+    <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="handleModalBackdrop(event)">
+      <div id="modal-panel" class="w-full max-w-[460px] bg-app-surface border border-app-border rounded-t-3xl sm:rounded-3xl p-5 max-h-[88vh] overflow-y-auto no-scrollbar animate-slide-up safe-bottom">
+        <!-- Modal content injected here -->
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed top-[calc(env(safe-area-inset-top,0px)+14px)] left-1/2 -translate-x-1/2 z-[60] bg-app-card border border-app-border text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2 animate-fade-in">
+      <span id="toast-dot" class="w-2 h-2 rounded-full bg-app-success"></span>
+      <span id="toast-msg">Saved</span>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATA & STATE MANAGEMENT (localStorage Private Persistence)
+    // =========================================================================
+    const STORAGE_KEY = 'irondaily_v1_data';
+
+    const DEFAULT_EXERCISES = [
+      'Bench Press (Barbell)', 'Incline Dumbbell Press', 'Overhead Press (Barbell)',
+      'Lateral Raise (Dumbbell)', 'Triceps Pushdown (Cable)', 'Pull Up',
+      'Barbell Row', 'Lat Pulldown (Cable)', 'Seated Cable Row',
+      'Bicep Curl (Dumbbell)', 'Hammer Curl (Dumbbell)', 'Squat (Barbell)',
+      'Romanian Deadlift (Barbell)', 'Leg Press', 'Leg Curl (Machine)',
+      'Calf Raise (Standing)', 'Face Pull (Cable)', 'Hanging Leg Raise'
+    ];
+
+    function getTodayKey() {
+      const d = new Date();
+      return d.toISOString().split('T')[0];
+    }
+
+    function createSeedData() {
+      const today = getTodayKey();
+      const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString();
+      const fourDaysAgo = new Date(Date.now() - 4 * 86400000).toISOString();
+
+      return {
+        goals: { calories: 2400, protein: 180, carbs: 240, fat: 75 },
+        habits: [
+          { id: 'h1', name: 'Drink 100oz Water', streak: 6, completedDates: [] },
+          { id: 'h2', name: '10,000 Steps', streak: 4, completedDates: [today] },
+          { id: 'h3', name: 'Take Creatine (5g)', streak: 12, completedDates: [today] },
+          { id: 'h4', name: 'Sleep 8 Hours', streak: 3, completedDates: [] },
+          { id: 'h5', name: 'Stretch / Mobility (10m)', streak: 2, completedDates: [] }
+        ],
+        foods: [
+          { id: 'f1', date: today, meal: 'Breakfast', name: '3 Eggs + Sourdough Toast', calories: 420, protein: 26, carbs: 34, fat: 19 },
+          { id: 'f2', date: today, meal: 'Lunch', name: 'Grilled Chicken Rice Bowl', calories: 640, protein: 52, carbs: 68, fat: 14 },
+          { id: 'f3', date: today, meal: 'Snack', name: 'Whey Protein Shake & Banana', calories: 230, protein: 27, carbs: 28, fat: 2 }
+        ],
+        tasks: [
+          { id: 't1', title: 'Prep high-protein lunches for tomorrow', due: today + 'T19:00', priority: 'High', category: 'Health', completed: false },
+          { id: 't2', title: 'Review Q1 project notes', due: today + 'T14:00', priority: 'Medium', category: 'Work', completed: false },
+          { id: 't3', title: 'Buy groceries (eggs, chicken, oats)', due: '', priority: 'Medium', category: 'Errands', completed: false },
+          { id: 't4', title: 'Pay electric bill', due: '', priority: 'Low', category: 'Personal', completed: true }
+        ],
+        customExercises: [],
+        templates: [
+          {
+            id: 'tpl1',
+            name: 'Push Day',
+            exercises: [
+              { name: 'Bench Press (Barbell)', note: 'Pause briefly at chest', sets: 3 },
+              { name: 'Incline Dumbbell Press', note: 'Keep elbows tucked 45°', sets: 3 },
+              { name: 'Lateral Raise (Dumbbell)', note: 'Slow eccentric', sets: 3 },
+              { name: 'Triceps Pushdown (Cable)', note: '', sets: 3 }
+            ]
+          },
+          {
+            id: 'tpl2',
+            name: 'Pull Day',
+            exercises: [
+              { name: 'Pull Up', note: 'Full dead hang at bottom', sets: 3 },
+              { name: 'Barbell Row', note: 'Squeeze shoulder blades', sets: 3 },
+              { name: 'Face Pull (Cable)', note: '', sets: 3 },
+              { name: 'Bicep Curl (Dumbbell)', note: '', sets: 3 }
+            ]
+          },
+          {
+            id: 'tpl3',
+            name: 'Leg Day',
+            exercises: [
+              { name: 'Squat (Barbell)', note: 'Brace core before descending', sets: 3 },
+              { name: 'Romanian Deadlift (Barbell)', note: 'Feel hamstring stretch', sets: 3 },
+              { name: 'Leg Press', note: '', sets: 3 },
+              { name: 'Calf Raise (Standing)', note: 'Pause at top', sets: 4 }
+            ]
+          }
+        ],
+        workoutHistory: [
+          {
+            id: 'w1',
+            name: 'Push Day',
+            date: twoDaysAgo,
+            durationSec: 3240,
+            totalVolume: 12460,
+            totalSets: 12,
+            exercises: [
+              {
+                name: 'Bench Press (Barbell)',
+                sets: [
+                  { weight: 185, reps: 8, completed: true },
+                  { weight: 185, reps: 8, completed: true },
+                  { weight: 195, reps: 6, completed: true }
+                ]
+              },
+              {
+                name: 'Incline Dumbbell Press',
+                sets: [
+                  { weight: 65, reps: 10, completed: true },
+                  { weight: 65, reps: 10, completed: true },
+                  { weight: 70, reps: 8, completed: true }
+                ]
+              },
+              {
+                name: 'Lateral Raise (Dumbbell)',
+                sets: [
+                  { weight: 20, reps: 15, completed: true },
+                  { weight: 20, reps: 15, completed: true },
+                  { weight: 20, reps: 12, completed: true }
+                ]
+              },
+              {
+                name: 'Triceps Pushdown (Cable)',
+                sets: [
+                  { weight: 50, reps: 12, completed: true },
+                  { weight: 55, reps: 12, completed: true },
+                  { weight: 55, reps: 10, completed: true }
+                ]
+              }
+            ]
+          },
+          {
+            id: 'w2',
+            name: 'Leg Day',
+            date: fourDaysAgo,
+            durationSec: 3780,
+            totalVolume: 18600,
+            totalSets: 9,
+            exercises: [
+              {
+                name: 'Squat (Barbell)',
+                sets: [
+                  { weight: 225, reps: 8, completed: true },
+                  { weight: 245, reps: 6, completed: true },
+                  { weight: 245, reps: 6, completed: true }
+                ]
+              },
+              {
+                name: 'Romanian Deadlift (Barbell)',
+                sets: [
+                  { weight: 185, reps: 10, completed: true },
+                  { weight: 185, reps: 10, completed: true },
+                  { weight: 185, reps: 8, completed: true }
+                ]
+              },
+              {
+                name: 'Leg Press',
+                sets: [
+                  { weight: 360, reps: 10, completed: true },
+                  { weight: 360, reps: 10, completed: true },
+                  { weight: 380, reps: 8, completed: true }
+                ]
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let currentTab = 'today';
+    let taskFilter = 'all';
+
+    // Active Workout Runtime State
+    let activeWorkout = null;
+    let workoutInterval = null;
+    let restInterval = null;
+    let restRemaining = 0;
+    let restTotal = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const seed = createSeedData();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+          return seed;
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        return createSeedData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Storage error', true);
+      }
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const dot = document.getElementById('toast-dot');
+      document.getElementById('toast-msg').textContent = msg;
+      dot.className = `w-2 h-2 rounded-full ${isError ? 'bg-app-danger' : 'bg-app-success'}`;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function formatDuration(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const pad = n => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+    }
+
+    function formatDateNice(iso) {
+      const d = new Date(iso);
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    // Find PREVIOUS logged set from workoutHistory for Strong-style auto-fill
+    function getPreviousSet(exerciseName, setIndex) {
+      for (const w of state.workoutHistory) {
+        const ex = w.exercises.find(e => e.name.toLowerCase() === exerciseName.toLowerCase());
+        if (ex && ex.sets && ex.sets[setIndex]) {
+          const s = ex.sets[setIndex];
+          return { text: `${s.weight} lb × ${s.reps}`, weight: s.weight, reps: s.reps };
+        }
+      }
+      return null;
+    }
+
+    function getAllExercises() {
+      const combined = [...DEFAULT_EXERCISES, ...(state.customExercises || [])];
+      return [...new Set(combined)].sort();
+    }
+
+    // =========================================================================
+    // NAVIGATION & HEADER
+    // =========================================================================
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle('text-app-accent', isActive);
+        btn.classList.toggle('text-app-muted', !isActive);
+      });
+      renderCurrentTab();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function renderCurrentTab() {
+      const titleEl = document.getElementById('header-title');
+      const subEl = document.getElementById('header-subtitle');
+      const actionEl = document.getElementById('header-action');
+      const main = document.getElementById('main-content');
+
+      const todayFormatted = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+      actionEl.innerHTML = '';
+
+      if (currentTab === 'today') {
+        titleEl.textContent = 'Today';
+        subEl.textContent = todayFormatted;
+        actionEl.innerHTML = `<button onclick="openEditGoalsModal()" class="text-xs font-semibold text-app-accent bg-app-accent/15 px-3 py-1.5 rounded-xl">Goals</button>`;
+        main.innerHTML = renderTodayView();
+      } else if (currentTab === 'workouts') {
+        titleEl.textContent = 'Workouts';
+        subEl.textContent = `${state.workoutHistory.length} logged sessions`;
+        actionEl.innerHTML = `<button onclick="openNewTemplateModal()" class="text-xs font-semibold text-app-accent bg-app-accent/15 px-3 py-1.5 rounded-xl">+ Template</button>`;
+        main.innerHTML = renderWorkoutsView();
+      } else if (currentTab === 'tasks') {
+        titleEl.textContent = 'Tasks';
+        const openCount = state.tasks.filter(t => !t.completed).length;
+        subEl.textContent = `${openCount} remaining`;
+        actionEl.innerHTML = `<button onclick="openAddTaskModal()" class="text-xs font-semibold text-white bg-app-accent px-3 py-1.5 rounded-xl">+ Task</button>`;
+        main.innerHTML = renderTasksView();
+      } else if (currentTab === 'history') {
+        titleEl.textContent = 'History';
+        subEl.textContent = 'Private local data';
+        main.innerHTML = renderHistoryView();
+      }
+    }
+
+    // =========================================================================
+    // TAB 1: TODAY (Daily Habits & Food Tracker)
+    // =========================================================================
+    function renderTodayView() {
+      const today = getTodayKey();
+      const totalHabits = state.habits.length;
+      const doneHabits = state.habits.filter(h => (h.completedDates || []).includes(today)).length;
+      const habitPct = totalHabits ? Math.round((doneHabits / totalHabits) * 100) : 0;
+
+      const todaysFoods = state.foods.filter(f => f.date === today);
+      const totals = todaysFoods.reduce((acc, f) => ({
+        calories: acc.calories + Number(f.calories || 0),
+        protein: acc.protein + Number(f.protein || 0),
+        carbs: acc.carbs + Number(f.carbs || 0),
+        fat: acc.fat + Number(f.fat || 0)
+      }), { calories: 0, protein: 0, carbs: 0, fat: 0 });
+
+      const calPct = Math.min(100, Math.round((totals.calories / (state.goals.calories || 1)) * 100));
+      const proPct = Math.min(100, Math.round((totals.protein / (state.goals.protein || 1)) * 100));
+      const carbPct = Math.min(100, Math.round((totals.carbs / (state.goals.carbs || 1)) * 100));
+      const fatPct = Math.min(100, Math.round((totals.fat / (state.goals.fat || 1)) * 100));
+
+      const meals = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+
+      return `
+        <div class="space-y-5 animate-fade-in">
+          <!-- Daily Summary Ring & Macros -->
+          <div class="bg-app-card border border-app-border/70 rounded-2xl p-4">
+            <div class="flex items-center gap-4">
+              <div class="relative w-16 h-16 flex-shrink-0">
+                <svg class="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
+                  <path class="text-app-border/50" stroke="currentColor" stroke-width="3.5" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  <path class="text-app-success transition-all duration-500" stroke="currentColor" stroke-width="3.5" stroke-dasharray="${habitPct}, 100" stroke-linecap="round" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                </svg>
+                <div class="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-white">${habitPct}%</div>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-semibold uppercase tracking-wider text-app-muted">Daily Summary</div>
+                <div class="text-base font-bold text-white mt-0.5">${doneHabits}/${totalHabits} Habits Done</div>
+                <div class="text-xs text-app-accent font-semibold mt-1">
+                  ${totals.calories} / ${state.goals.calories} kcal &bull; ${totals.protein}g protein
+                </div>
+              </div>
+            </div>
+
+            <!-- Macro Progress Bars -->
+            <div class="grid grid-cols-3 gap-2.5 mt-4 pt-3 border-t border-app-border/60">
+              <div>
+                <div class="flex justify-between text-[10px] font-semibold mb-1"><span class="text-app-muted">Protein</span><span class="text-white">${totals.protein}/${state.goals.protein}g</span></div>
+                <div class="h-1.5 bg-app-bg rounded-full overflow-hidden"><div class="h-full bg-app-accent rounded-full" style="width:${proPct}%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] font-semibold mb-1"><span class="text-app-muted">Carbs</span><span class="text-white">${totals.carbs}/${state.goals.carbs}g</span></div>
+                <div class="h-1.5 bg-app-bg rounded-full overflow-hidden"><div class="h-full bg-amber-400 rounded-full" style="width:${carbPct}%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[10px] font-semibold mb-1"><span class="text-app-muted">Fat</span><span class="text-white">${totals.fat}/${state.goals.fat}g</span></div>
+                <div class="h-1.5 bg-app-bg rounded-full overflow-hidden"><div class="h-full bg-rose-400 rounded-full" style="width:${fatPct}%"></div></div>
+              </div>
+            </div>
+            <div class="mt-2.5">
+              <div class="h-2 bg-app-bg rounded-full overflow-hidden">
+                <div class="h-full ${totals.calories > state.goals.calories ? 'bg-app-warn' : 'bg-app-success'} rounded-full transition-all duration-300" style="width:${calPct}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daily Habits Section -->
+          <section>
+            <div class="flex items-center justify-between mb-2.5">
+              <h2 class="text-sm font-bold uppercase tracking-wider text-app-muted">Daily Habits</h2>
+              <button onclick="openAddHabitModal()" class="text-xs font-semibold text-app-accent hover:underline">+ Add Habit</button>
+            </div>
+            <div class="space-y-2">
+              ${state.habits.length === 0 ? `<div class="text-center text-xs text-app-muted py-6 bg-app-card rounded-2xl border border-app-border/50">No habits yet. Tap "+ Add Habit" to start.</div>` : ''}
+              ${state.habits.map(h => {
+                const done = (h.completedDates || []).includes(today);
+                return `
+                  <div class="flex items-center gap-3 bg-app-card border ${done ? 'border-app-success/40 bg-emerald-500/5' : 'border-app-border/70'} rounded-2xl p-3 transition-colors">
+                    <button onclick="toggleHabit('${h.id}')" class="w-7 h-7 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${done ? 'bg-app-success border-app-success text-slate-950' : 'border-app-border text-transparent hover:border-app-accent'}">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                    </button>
+                    <div class="flex-1 min-w-0" onclick="toggleHabit('${h.id}')">
+                      <div class="text-sm font-semibold ${done ? 'line-through text-app-muted' : 'text-white'} truncate">${escapeHtml(h.name)}</div>
+                      <div class="text-[11px] font-medium text-amber-400/90 mt-0.5">&#128293; ${h.streak} day streak</div>
+                    </div>
+                    <button onclick="deleteHabit('${h.id}')" class="text-app-muted hover:text-app-danger p-1.5" title="Delete">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+          <!-- Food / Nutrition Tracker -->
+          <section>
+            <div class="flex items-center justify-between mb-2.5">
+              <h2 class="text-sm font-bold uppercase tracking-wider text-app-muted">Food Log</h2>
+              <button onclick="openAddFoodModal()" class="text-xs font-bold text-slate-950 bg-app-accent hover:bg-app-accentHover px-3 py-1.5 rounded-xl">+ Log Food</button>
+            </div>
+            <div class="space-y-3">
+              ${meals.map(meal => {
+                const items = todaysFoods.filter(f => f.meal === meal);
+                if (items.length === 0) return '';
+                const mealCals = items.reduce((s, i) => s + Number(i.calories || 0), 0);
+                return `
+                  <div class="bg-app-card border border-app-border/70 rounded-2xl overflow-hidden">
+                    <div class="px-3.5 py-2 bg-app-surface/70 border-b border-app-border/60 flex justify-between items-center">
+                      <span class="text-xs font-bold text-white">${meal}</span>
+                      <span class="text-xs font-semibold text-app-muted">${mealCals} kcal</span>
+                    </div>
+                    <div class="divide-y divide-app-border/40">
+                      ${items.map(f => `
+                        <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                          <div class="min-w-0">
+                            <div class="text-sm font-medium text-white truncate">${escapeHtml(f.name)}</div>
+                            <div class="text-[11px] text-app-muted mt-0.5">${f.calories} kcal &bull; ${f.protein}g P &bull; ${f.carbs}g C &bull; ${f.fat}g F</div>
+                          </div>
+                          <button onclick="deleteFood('${f.id}')" class="text-app-muted hover:text-app-danger p-1.5 flex-shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                          </button>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+              ${todaysFoods.length === 0 ? `<div class="text-center text-xs text-app-muted py-6 bg-app-card rounded-2xl border border-app-border/50">Nothing logged yet today.</div>` : ''}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function toggleHabit(id) {
+      const today = getTodayKey();
+      const h = state.habits.find(x => x.id === id);
+      if (!h) return;
+      if (!h.completedDates) h.completedDates = [];
+      const idx = h.completedDates.indexOf(today);
+      if (idx > -1) {
+        h.completedDates.splice(idx, 1);
+        h.streak = Math.max(0, (h.streak || 1) - 1);
+      } else {
+        h.completedDates.push(today);
+        h.streak = (h.streak || 0) + 1;
+        showToast('Habit completed!');
+      }
+      saveState();
+      renderCurrentTab();
+    }
+
+    function deleteHabit(id) {
+      state.habits = state.habits.filter(h => h.id !== id);
+      saveState();
+      renderCurrentTab();
+    }
+
+    function openAddHabitModal() {
+      showModal(`
+        <h3 class="text-lg font-bold text-white mb-4">New Daily Habit</h3>
+        <form onsubmit="submitAddHabit(event)" class="space-y-4">
+          <div>
+            <label class="text-xs font-semibold text-app-muted block mb-1">Habit Name</label>
+            <input id="habit-name-input" type="text" required placeholder="e.g., Read 20 minutes" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-app-accent" />
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="flex-1 bg-app-bg border border-app-border text-app-muted font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
+            <button type="submit" class="flex-1 bg-app-accent text-slate-950 font-bold py-2.5 rounded-xl text-sm">Save Habit</button>
+          </div>
+        </form>
+      `);
+      setTimeout(() => document.getElementById('habit-name-input')?.focus(), 100);
+    }
+
+    function submitAddHabit(e) {
+      e.preventDefault();
+      const name = document.getElementById('habit-name-input').value.trim();
+      if (!name) return;
+      state.habits.push({ id: 'h_' + Date.now(), name, streak: 0, completedDates: [] });
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Habit added');
+    }
+
+    function openAddFoodModal() {
+      showModal(`
+        <h3 class="text-lg font-bold text-white mb-4">Log Food</h3>
+        <form onsubmit="submitAddFood(event)" class="space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-app-muted block mb-1">Meal</label>
+            <select id="food-meal" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-app-accent">
+              <option>Breakfast</option>
+              <option>Lunch</option>
+              <option>Dinner</option>
+              <option>Snack</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-app-muted block mb-1">Food Name</label>
+            <input id="food-name" type="text" required placeholder="e.g., Steak & Sweet Potato" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-app-accent" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Calories (kcal)</label>
+              <input id="food-cal" type="number" required min="0" placeholder="500" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-app-accent" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Protein (g)</label>
+              <input id="food-pro" type="number" min="0" placeholder="40" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-app-accent" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Carbs (g)</label>
+              <input id="food-carb" type="number" min="0" placeholder="45" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-app-accent" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Fat (g)</label>
+              <input id="food-fat" type="number" min="0" placeholder="15" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-app-accent" />
+            </div>
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="flex-1 bg-app-bg border border-app-border text-app-muted font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
+            <button type="submit" class="flex-1 bg-app-accent text-slate-950 font-bold py-2.5 rounded-xl text-sm">Log Food</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitAddFood(e) {
+      e.preventDefault();
+      state.foods.push({
+        id: 'f_' + Date.now(),
+        date: getTodayKey(),
+        meal: document.getElementById('food-meal').value,
+        name: document.getElementById('food-name').value.trim(),
+        calories: Number(document.getElementById('food-cal').value) || 0,
+        protein: Number(document.getElementById('food-pro').value) || 0,
+        carbs: Number(document.getElementById('food-carb').value) || 0,
+        fat: Number(document.getElementById('food-fat').value) || 0
+      });
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Food logged');
+    }
+
+    function deleteFood(id) {
+      state.foods = state.foods.filter(f => f.id !== id);
+      saveState();
+      renderCurrentTab();
+    }
+
+    function openEditGoalsModal() {
+      showModal(`
+        <h3 class="text-lg font-bold text-white mb-4">Daily Nutrition Goals</h3>
+        <form onsubmit="submitEditGoals(event)" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Calories</label>
+              <input id="goal-cal" type="number" value="${state.goals.calories}" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Protein (g)</label>
+              <input id="goal-pro" type="number" value="${state.goals.protein}" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Carbs (g)</label>
+              <input id="goal-carb" type="number" value="${state.goals.carbs}" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Fat (g)</label>
+              <input id="goal-fat" type="number" value="${state.goals.fat}" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white" />
+            </div>
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="flex-1 bg-app-bg border border-app-border text-app-muted font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
+            <button type="submit" class="flex-1 bg-app-accent text-slate-950 font-bold py-2.5 rounded-xl text-sm">Save Goals</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitEditGoals(e) {
+      e.preventDefault();
+      state.goals = {
+        calories: Number(document.getElementById('goal-cal').value) || 2000,
+        protein: Number(document.getElementById('goal-pro').value) || 150,
+        carbs: Number(document.getElementById('goal-carb').value) || 200,
+        fat: Number(document.getElementById('goal-fat').value) || 70
+      };
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Goals updated');
+    }
+
+    // =========================================================================
+    // TAB 2: WORKOUTS (Strong-App Style)
+    // =========================================================================
+    function renderWorkoutsView() {
+      return `
+        <div class="space-y-5 animate-fade-in">
+          <!-- Primary Quick Start Button -->
+          <button onclick="startEmptyWorkout()" class="w-full bg-app-accent hover:bg-app-accentHover text-slate-950 font-extrabold text-sm py-3.5 rounded-2xl shadow-lg shadow-app-accent/20 active:scale-[0.99] transition-all">
+            Start an Empty Workout
+          </button>
+
+          <!-- Templates Section -->
+          <section>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-bold uppercase tracking-wider text-app-muted">My Templates</h2>
+              <span class="text-xs text-app-muted">${state.templates.length} routines</span>
+            </div>
+            <div class="space-y-3">
+              ${state.templates.map(tpl => `
+                <div class="bg-app-card border border-app-border/70 rounded-2xl p-4">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 class="text-base font-bold text-white">${escapeHtml(tpl.name)}</h3>
+                      <p class="text-xs text-app-muted mt-1 leading-relaxed">
+                        ${tpl.exercises.map(e => `${e.sets}× ${escapeHtml(e.name)}`).join(' &bull; ')}
+                      </p>
+                    </div>
+                    <button onclick="deleteTemplate('${tpl.id}')" class="text-app-muted hover:text-app-danger p-1">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                  </div>
+                  <button onclick="startTemplateWorkout('${tpl.id}')" class="mt-3.5 w-full bg-app-surface hover:bg-app-border/60 text-app-accent font-bold text-xs py-2.5 rounded-xl border border-app-border transition-colors">
+                    Start Workout
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function openNewTemplateModal() {
+      showModal(`
+        <h3 class="text-lg font-bold text-white mb-4">Create Routine Template</h3>
+        <form onsubmit="submitNewTemplate(event)" class="space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-app-muted block mb-1">Routine Name</label>
+            <input id="tpl-name" type="text" required placeholder="e.g., Upper Body Power" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-app-muted block mb-1">Exercises (comma separated)</label>
+            <textarea id="tpl-exercises" rows="3" required placeholder="Bench Press (Barbell), Barbell Row, Overhead Press (Barbell)" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white"></textarea>
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="flex-1 bg-app-bg border border-app-border text-app-muted font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
+            <button type="submit" class="flex-1 bg-app-accent text-slate-950 font-bold py-2.5 rounded-xl text-sm">Save Template</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitNewTemplate(e) {
+      e.preventDefault();
+      const name = document.getElementById('tpl-name').value.trim();
+      const exList = document.getElementById('tpl-exercises').value.split(',').map(s => s.trim()).filter(Boolean);
+      if (!name || exList.length === 0) return;
+      state.templates.push({
+        id: 'tpl_' + Date.now(),
+        name,
+        exercises: exList.map(n => ({ name: n, note: '', sets: 3 }))
+      });
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Template saved');
+    }
+
+    function deleteTemplate(id) {
+      state.templates = state.templates.filter(t => t.id !== id);
+      saveState();
+      renderCurrentTab();
+    }
+
+    // Active Workout Session Logic
+    function startEmptyWorkout() {
+      initActiveWorkout('Evening Workout', []);
+    }
+
+    function startTemplateWorkout(tplId) {
+      const tpl = state.templates.find(t => t.id === tplId);
+      if (!tpl) return;
+      const exercises = tpl.exercises.map(ex => {
+        const sets = [];
+        for (let i = 0; i < (ex.sets || 3); i++) {
+          const prev = getPreviousSet(ex.name, i);
+          sets.push({
+            id: 's_' + Math.random().toString(36).slice(2, 9),
+            weight: prev ? prev.weight : '',
+            reps: prev ? prev.reps : '',
+            completed: false
+          });
+        }
+        return { id: 'ex_' + Math.random().toString(36).slice(2, 9), name: ex.name, note: ex.note || '', sets };
+      });
+      initActiveWorkout(tpl.name, exercises);
+    }
+
+    function initActiveWorkout(name, exercises) {
+      activeWorkout = {
+        name,
+        startTime: Date.now(),
+        elapsedSec: 0,
+        exercises
+      };
+      document.getElementById('active-workout-title').value = name;
+      document.getElementById('active-workout-bar').classList.add('hidden');
+      document.getElementById('active-workout-overlay').classList.remove('hidden');
+
+      clearInterval(workoutInterval);
+      workoutInterval = setInterval(() => {
+        if (!activeWorkout) return;
+        activeWorkout.elapsedSec = Math.floor((Date.now() - activeWorkout.startTime) / 1000);
+        const formatted = formatDuration(activeWorkout.elapsedSec);
+        document.getElementById('active-workout-timer').textContent = formatted;
+        document.getElementById('mini-workout-timer').textContent = formatted;
+      }, 1000);
+
+      renderActiveExercises();
+    }
+
+    function minimizeActiveWorkout() {
+      document.getElementById('active-workout-overlay').classList.add('hidden');
+      if (activeWorkout) {
+        document.getElementById('mini-workout-name').textContent = document.getElementById('active-workout-title').value || 'Active Workout';
+        document.getElementById('active-workout-bar').classList.remove('hidden');
+      }
+    }
+
+    function openActiveWorkoutView() {
+      document.getElementById('active-workout-bar').classList.add('hidden');
+      document.getElementById('active-workout-overlay').classList.remove('hidden');
+    }
+
+    function renderActiveExercises() {
+      const container = document.getElementById('active-exercises-container');
+      if (!activeWorkout || activeWorkout.exercises.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 px-4 bg-app-card border border-dashed border-app-border rounded-2xl">
+            <p class="text-sm font-semibold text-white">No exercises added yet</p>
+            <p class="text-xs text-app-muted mt-1">Tap "+ Add Exercise" below to build this session.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = activeWorkout.exercises.map((ex, exIdx) => `
+        <div class="bg-app-card border border-app-border/70 rounded-2xl overflow-hidden">
+          <div class="px-3.5 pt-3 pb-2 flex items-start justify-between gap-2">
+            <div class="flex-1 min-w-0">
+              <h3 class="text-sm font-bold text-app-accent truncate">${escapeHtml(ex.name)}</h3>
+              <input type="text" placeholder="Add pinned note..." value="${escapeHtml(ex.note)}"
+                onchange="activeWorkout.exercises[${exIdx}].note = this.value"
+                class="mt-1 w-full bg-transparent text-xs text-app-muted placeholder-slate-500 focus:outline-none focus:text-white" />
+            </div>
+            <button onclick="removeExercise(${exIdx})" class="text-app-muted hover:text-app-danger p-1" title="Remove exercise">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <!-- Strong-style Table Header -->
+          <div class="grid grid-cols-[36px_1fr_64px_56px_40px_28px] gap-1.5 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-app-muted text-center border-y border-app-border/50 bg-app-surface/40">
+            <div>Set</div>
+            <div>Previous</div>
+            <div>LBS</div>
+            <div>Reps</div>
+            <div>&#10003;</div>
+            <div></div>
+          </div>
+
+          <!-- Sets Rows -->
+          <div class="divide-y divide-app-border/30">
+            ${ex.sets.map((s, sIdx) => {
+              const prev = getPreviousSet(ex.name, sIdx);
+              return `
+                <div class="set-row ${s.completed ? 'set-row-done' : ''} grid grid-cols-[36px_1fr_64px_56px_40px_28px] gap-1.5 items-center px-2.5 py-2 text-center">
+                  <div class="text-xs font-bold ${s.completed ? 'text-app-success' : 'text-white bg-app-bg rounded-lg py-1'}">${sIdx + 1}</div>
+                  <div class="text-[11px] font-medium text-app-muted truncate">${prev ? prev.text : '—'}</div>
+                  <input type="number" inputmode="decimal" placeholder="${prev ? prev.weight : '0'}" value="${s.weight}"
+                    onchange="updateSetVal(${exIdx}, ${sIdx}, 'weight', this.value)"
+                    class="w-full bg-app-bg border border-app-border/70 rounded-lg py-1.5 text-center text-xs font-bold text-white focus:outline-none focus:border-app-accent" />
+                  <input type="number" inputmode="numeric" placeholder="${prev ? prev.reps : '0'}" value="${s.reps}"
+                    onchange="updateSetVal(${exIdx}, ${sIdx}, 'reps', this.value)"
+                    class="w-full bg-app-bg border border-app-border/70 rounded-lg py-1.5 text-center text-xs font-bold text-white focus:outline-none focus:border-app-accent" />
+                  <button onclick="toggleSetComplete(${exIdx}, ${sIdx})" class="w-8 h-7 mx-auto rounded-lg flex items-center justify-center transition-colors ${s.completed ? 'bg-app-success text-slate-950' : 'bg-app-bg border border-app-border text-app-muted hover:border-app-accent'}">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                  </button>
+                  <button onclick="deleteSet(${exIdx}, ${sIdx})" class="text-slate-500 hover:text-app-danger text-xs font-bold">&times;</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="p-2.5 bg-app-surface/30">
+            <button onclick="addSet(${exIdx})" class="w-full bg-app-bg hover:bg-app-surface border border-app-border/60 text-xs font-bold text-white py-2 rounded-xl transition-colors">
+              + Add Set
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateSetVal(exIdx, sIdx, field, val) {
+      activeWorkout.exercises[exIdx].sets[sIdx][field] = val;
+    }
+
+    function toggleSetComplete(exIdx, sIdx) {
+      const s = activeWorkout.exercises[exIdx].sets[sIdx];
+      s.completed = !s.completed;
+      if (s.completed) {
+        startRestTimer(90);
+      }
+      renderActiveExercises();
+    }
+
+    function addSet(exIdx) {
+      const ex = activeWorkout.exercises[exIdx];
+      const nextIdx = ex.sets.length;
+      const last = ex.sets[nextIdx - 1];
+      const prev = getPreviousSet(ex.name, nextIdx);
+      ex.sets.push({
+        id: 's_' + Math.random().toString(36).slice(2, 9),
+        weight: last ? last.weight : (prev ? prev.weight : ''),
+        reps: last ? last.reps : (prev ? prev.reps : ''),
+        completed: false
+      });
+      renderActiveExercises();
+    }
+
+    function deleteSet(exIdx, sIdx) {
+      activeWorkout.exercises[exIdx].sets.splice(sIdx, 1);
+      renderActiveExercises();
+    }
+
+    function removeExercise(exIdx) {
+      activeWorkout.exercises.splice(exIdx, 1);
+      renderActiveExercises();
+    }
+
+    // Rest Timer Functions
+    function startRestTimer(seconds) {
+      clearInterval(restInterval);
+      restTotal = seconds;
+      restRemaining = seconds;
+      document.getElementById('rest-timer-controls').classList.add('hidden');
+      document.getElementById('rest-timer-active-controls').classList.remove('hidden');
+      updateRestUI();
+
+      restInterval = setInterval(() => {
+        restRemaining--;
+        if (restRemaining <= 0) {
+          stopRestTimer();
+          showToast('Rest complete — next set!');
+          return;
+        }
+        updateRestUI();
+      }, 1000);
+    }
+
+    function adjustRestTimer(delta) {
+      restRemaining = Math.max(1, restRemaining + delta);
+      if (restRemaining > restTotal) restTotal = restRemaining;
+      updateRestUI();
+    }
+
+    function stopRestTimer() {
+      clearInterval(restInterval);
+      restRemaining = 0;
+      document.getElementById('rest-timer-display').textContent = 'Rest: Off';
+      document.getElementById('rest-progress-bar').style.width = '0%';
+      document.getElementById('rest-timer-controls').classList.remove('hidden');
+      document.getElementById('rest-timer-active-controls').classList.add('hidden');
+    }
+
+    function updateRestUI() {
+      document.getElementById('rest-timer-display').textContent = `Rest: ${formatDuration(restRemaining)}`;
+      const pct = Math.max(0, Math.min(100, (restRemaining / (restTotal || 1)) * 100));
+      document.getElementById('rest-progress-bar').style.width = `${pct}%`;
+    }
+
+    // Exercise Picker Modal
+    function openExercisePickerModal() {
+      const all = getAllExercises();
+      showModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-bold text-white">Add Exercise</h3>
+          <button onclick="closeModal()" class="text-app-muted text-xl leading-none">&times;</button>
+        </div>
+        <input id="ex-search" type="text" placeholder="Search or type custom exercise..." oninput="filterExerciseList(this.value)"
+          class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white mb-3 focus:outline-none focus:border-app-accent" />
+        <div id="ex-picker-list" class="space-y-1.5 max-h-[50vh] overflow-y-auto no-scrollbar">
+          ${all.map(name => `
+            <button onclick="pickExercise('${escapeHtml(name).replace(/'/g, "\\'")}')" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-app-bg hover:bg-app-accent/15 hover:text-app-accent text-sm font-medium text-white border border-app-border/50 transition-colors">
+              ${escapeHtml(name)}
+            </button>
+          `).join('')}
+        </div>
+        <button id="ex-create-custom-btn" onclick="createAndPickCustomExercise()" class="hidden mt-3 w-full bg-app-accent text-slate-950 font-bold text-sm py-2.5 rounded-xl">
+          + Create Custom Exercise
+        </button>
+      `);
+    }
+
+    function filterExerciseList(query) {
+      const q = query.trim().toLowerCase();
+      const all = getAllExercises();
+      const filtered = all.filter(n => n.toLowerCase().includes(q));
+      const listEl = document.getElementById('ex-picker-list');
+      listEl.innerHTML = filtered.map(name => `
+        <button onclick="pickExercise('${escapeHtml(name).replace(/'/g, "\\'")}')" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-app-bg hover:bg-app-accent/15 hover:text-app-accent text-sm font-medium text-white border border-app-border/50 transition-colors">
+          ${escapeHtml(name)}
+        </button>
+      `).join('');
+
+      const createBtn = document.getElementById('ex-create-custom-btn');
+      if (q.length > 1 && !all.some(n => n.toLowerCase() === q)) {
+        createBtn.textContent = `+ Add "${query.trim()}"`;
+        createBtn.classList.remove('hidden');
+      } else {
+        createBtn.classList.add('hidden');
+      }
+    }
+
+    function createAndPickCustomExercise() {
+      const name = document.getElementById('ex-search').value.trim();
+      if (!name) return;
+      state.customExercises = state.customExercises || [];
+      state.customExercises.push(name);
+      saveState();
+      pickExercise(name);
+    }
+
+    function pickExercise(name) {
+      const prev = getPreviousSet(name, 0);
+      activeWorkout.exercises.push({
+        id: 'ex_' + Math.random().toString(36).slice(2, 9),
+        name,
+        note: '',
+        sets: [
+          { id: 's_' + Date.now(), weight: prev ? prev.weight : '', reps: prev ? prev.reps : '', completed: false }
+        ]
+      });
+      closeModal();
+      renderActiveExercises();
+    }
+
+    function confirmCancelWorkout() {
+      showModal(`
+        <h3 class="text-lg font-bold text-white mb-2">Discard Workout?</h3>
+        <p class="text-sm text-app-muted mb-5">Your logged sets for this session won't be saved.</p>
+        <div class="flex gap-2">
+          <button onclick="closeModal()" class="flex-1 bg-app-bg border border-app-border text-white font-semibold py-2.5 rounded-xl text-sm">Keep Going</button>
+          <button onclick="cancelWorkoutNow()" class="flex-1 bg-app-danger text-white font-bold py-2.5 rounded-xl text-sm">Discard</button>
+        </div>
+      `);
+    }
+
+    function cancelWorkoutNow() {
+      clearInterval(workoutInterval);
+      stopRestTimer();
+      activeWorkout = null;
+      document.getElementById('active-workout-overlay').classList.add('hidden');
+      document.getElementById('active-workout-bar').classList.add('hidden');
+      closeModal();
+    }
+
+    function finishWorkout() {
+      if (!activeWorkout) return;
+      const name = document.getElementById('active-workout-title').value.trim() || 'Workout';
+      const durationSec = Math.floor((Date.now() - activeWorkout.startTime) / 1000);
+
+      let totalVolume = 0;
+      let totalSets = 0;
+      const savedExercises = activeWorkout.exercises.map(ex => {
+        const completedSets = ex.sets.filter(s => s.completed && (Number(s.weight) > 0 || Number(s.reps) > 0));
+        completedSets.forEach(s => {
+          totalVolume += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+          totalSets++;
+        });
+        return { name: ex.name, sets: completedSets.map(s => ({ weight: Number(s.weight) || 0, reps: Number(s.reps) || 0, completed: true })) };
+      }).filter(ex => ex.sets.length > 0);
+
+      const record = {
+        id: 'w_' + Date.now(),
+        name,
+        date: new Date().toISOString(),
+        durationSec,
+        totalVolume: Math.round(totalVolume),
+        totalSets,
+        exercises: savedExercises
+      };
+
+      state.workoutHistory.unshift(record);
+      saveState();
+
+      clearInterval(workoutInterval);
+      stopRestTimer();
+      activeWorkout = null;
+      document.getElementById('active-workout-overlay').classList.add('hidden');
+      document.getElementById('active-workout-bar').classList.add('hidden');
+
+      showModal(`
+        <div class="text-center">
+          <div class="w-14 h-14 rounded-full bg-app-success/20 text-app-success flex items-center justify-center mx-auto mb-3 text-2xl">&#127942;</div>
+          <h3 class="text-xl font-extrabold text-white">Workout Saved!</h3>
+          <p class="text-xs text-app-muted mt-1">${escapeHtml(record.name)}</p>
+          <div class="grid grid-cols-3 gap-2 my-5">
+            <div class="bg-app-bg rounded-xl p-3 border border-app-border/60">
+              <div class="text-[10px] text-app-muted font-bold uppercase">Time</div>
+              <div class="text-sm font-extrabold text-white mt-0.5">${formatDuration(record.durationSec)}</div>
+            </div>
+            <div class="bg-app-bg rounded-xl p-3 border border-app-border/60">
+              <div class="text-[10px] text-app-muted font-bold uppercase">Volume</div>
+              <div class="text-sm font-extrabold text-app-accent mt-0.5">${record.totalVolume.toLocaleString()} lb</div>
+            </div>
+            <div class="bg-app-bg rounded-xl p-3 border border-app-border/60">
+              <div class="text-[10px] text-app-muted font-bold uppercase">Sets</div>
+              <div class="text-sm font-extrabold text-app-success mt-0.5">${record.totalSets}</div>
+            </div>
+          </div>
+          <button onclick="closeModal(); switchTab('history');" class="w-full bg-app-accent text-slate-950 font-bold py-3 rounded-xl text-sm">View in History</button>
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // TAB 3: TASKS (Reminders & To-Do Lists)
+    // =========================================================================
+    function renderTasksView() {
+      const today = getTodayKey();
+      const filtered = state.tasks.filter(t => {
+        if (taskFilter === 'today') return !t.completed && t.due && t.due.startsWith(today);
+        if (taskFilter === 'upcoming') return !t.completed && (!t.due || !t.due.startsWith(today));
+        if (taskFilter === 'completed') return t.completed;
+        return true;
+      });
+
+      const prioColors = {
+        High: 'bg-red-500/20 text-red-400',
+        Medium: 'bg-amber-500/20 text-amber-400',
+        Low: 'bg-slate-600/30 text-slate-300'
+      };
+
+      const hasCompleted = state.tasks.some(t => t.completed);
+
+      return `
+        <div class="space-y-4 animate-fade-in">
+          <!-- Filter Pills -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            ${['all', 'today', 'upcoming', 'completed'].map(f => `
+              <button onclick="taskFilter='${f}'; renderCurrentTab();" class="px-3.5 py-1.5 rounded-full text-xs font-bold capitalize whitespace-nowrap transition-colors ${taskFilter === f ? 'bg-app-accent text-slate-950' : 'bg-app-card text-app-muted border border-app-border/70'}">
+                ${f}
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- Task List -->
+          <div class="space-y-2.5">
+            ${filtered.length === 0 ? `<div class="text-center text-xs text-app-muted py-10 bg-app-card rounded-2xl border border-app-border/50">No tasks in this view.</div>` : ''}
+            ${filtered.map(t => `
+              <div class="flex items-start gap-3 bg-app-card border ${t.completed ? 'border-app-border/40 opacity-70' : 'border-app-border/70'} rounded-2xl p-3.5 transition-all">
+                <button onclick="toggleTask('${t.id}')" class="mt-0.5 w-6 h-6 rounded-lg border-2 flex items-center justify-center flex-shrink-0 transition-all ${t.completed ? 'bg-app-success border-app-success text-slate-950' : 'border-app-border hover:border-app-accent'}">
+                  ${t.completed ? `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>` : ''}
+                </button>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-semibold ${t.completed ? 'line-through text-app-muted' : 'text-white'}">${escapeHtml(t.title)}</div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${prioColors[t.priority] || prioColors.Medium}">${t.priority}</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-app-bg text-app-muted border border-app-border/50">${escapeHtml(t.category)}</span>
+                    ${t.due ? `<span class="text-[10px] font-medium text-app-accent">&#128337; ${escapeHtml(t.due.replace('T', ' '))}</span>` : ''}
+                  </div>
+                </div>
+                <button onclick="deleteTask('${t.id}')" class="text-app-muted hover:text-app-danger p-1">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </div>
+            `).join('')}
+          </div>
+
+          ${hasCompleted ? `
+            <button onclick="clearCompletedTasks()" class="w-full text-xs font-semibold text-app-muted hover:text-white bg-app-card border border-app-border/60 py-2.5 rounded-xl">
+              Clear Completed Tasks
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function openAddTaskModal() {
+      showModal(`
+        <h3 class="text-lg font-bold text-white mb-4">New Reminder / Task</h3>
+        <form onsubmit="submitAddTask(event)" class="space-y-3">
+          <div>
+            <label class="text-xs font-semibold text-app-muted block mb-1">Title</label>
+            <input id="task-title" type="text" required placeholder="e.g., Schedule dentist appointment" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-app-muted block mb-1">Due Date & Time (optional)</label>
+            <input id="task-due" type="datetime-local" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Priority</label>
+              <select id="task-priority" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white">
+                <option>Medium</option>
+                <option>High</option>
+                <option>Low</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-app-muted block mb-1">Category</label>
+              <select id="task-category" class="w-full bg-app-bg border border-app-border rounded-xl px-3.5 py-2.5 text-sm text-white">
+                <option>Personal</option>
+                <option>Work</option>
+                <option>Health</option>
+                <option>Errands</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="flex-1 bg-app-bg border border-app-border text-app-muted font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
+            <button type="submit" class="flex-1 bg-app-accent text-slate-950 font-bold py-2.5 rounded-xl text-sm">Add Task</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitAddTask(e) {
+      e.preventDefault();
+      state.tasks.unshift({
+        id: 't_' + Date.now(),
+        title: document.getElementById('task-title').value.trim(),
+        due: document.getElementById('task-due').value,
+        priority: document.getElementById('task-priority').value,
+        category: document.getElementById('task-category').value,
+        completed: false
+      });
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Task added');
+    }
+
+    function toggleTask(id) {
+      const t = state.tasks.find(x => x.id === id);
+      if (t) t.completed = !t.completed;
+      saveState();
+      renderCurrentTab();
+    }
+
+    function deleteTask(id) {
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveState();
+      renderCurrentTab();
+    }
+
+    function clearCompletedTasks() {
+      state.tasks = state.tasks.filter(t => !t.completed);
+      saveState();
+      renderCurrentTab();
+      showToast('Cleared completed tasks');
+    }
+
+    // =========================================================================
+    // TAB 4: HISTORY & PRIVATE DATA BACKUP
+    // =========================================================================
+    function renderHistoryView() {
+      const totalWorkouts = state.workoutHistory.length;
+      const bestStreak = state.habits.reduce((m, h) => Math.max(m, h.streak || 0), 0);
+
+      return `
+        <div class="space-y-5 animate-fade-in">
+          <!-- Overview Stats -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-app-card border border-app-border/70 rounded-2xl p-4">
+              <div class="text-[11px] font-bold uppercase text-app-muted">Total Workouts</div>
+              <div class="text-2xl font-extrabold text-white mt-1">${totalWorkouts}</div>
+            </div>
+            <div class="bg-app-card border border-app-border/70 rounded-2xl p-4">
+              <div class="text-[11px] font-bold uppercase text-app-muted">Best Habit Streak</div>
+              <div class="text-2xl font-extrabold text-amber-400 mt-1">${bestStreak}d &#128293;</div>
+            </div>
+          </div>
+
+          <!-- Workout History Log -->
+          <section>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-app-muted mb-2.5">Workout Log</h2>
+            <div class="space-y-3">
+              ${state.workoutHistory.map(w => `
+                <div class="bg-app-card border border-app-border/70 rounded-2xl p-4">
+                  <div class="flex items-start justify-between">
+                    <div>
+                      <h3 class="text-base font-bold text-white">${escapeHtml(w.name)}</h3>
+                      <p class="text-xs text-app-muted mt-0.5">${formatDateNice(w.date)} &bull; ${formatDuration(w.durationSec)} &bull; ${(w.totalVolume || 0).toLocaleString()} lb volume</p>
+                    </div>
+                  </div>
+                  <div class="mt-3 pt-3 border-t border-app-border/50 space-y-1.5">
+                    ${w.exercises.map(ex => {
+                      const bestSet = ex.sets.reduce((b, s) => ((s.weight * s.reps) > (b.weight * b.reps) ? s : b), ex.sets[0] || { weight: 0, reps: 0 });
+                      return `
+                        <div class="flex justify-between text-xs">
+                          <span class="text-slate-200 font-medium">${ex.sets.length}× ${escapeHtml(ex.name)}</span>
+                          <span class="text-app-muted font-semibold">Best: ${bestSet.weight} lb × ${bestSet.reps}</span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `).join('')}
+              ${state.workoutHistory.length === 0 ? `<div class="text-center text-xs text-app-muted py-6 bg-app-card rounded-2xl border border-app-border/50">No workouts completed yet.</div>` : ''}
+            </div>
+          </section>
+
+          <!-- Private Data Backup -->
+          <section class="bg-app-card border border-app-border/70 rounded-2xl p-4 space-y-2.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-app-muted">Your Private Data</h2>
+            <p class="text-[11px] text-app-muted leading-relaxed">All habits, meals, workouts, and tasks are stored privately inside this browser on your device.</p>
+            <div class="flex gap-2 pt-1">
+              <button onclick="exportDataJSON()" class="flex-1 bg-app-accent/15 hover:bg-app-accent/25 text-app-accent font-bold text-xs py-2.5 rounded-xl border border-app-accent/30">Export Data (JSON)</button>
+              <button onclick="confirmResetDemo()" class="flex-1 bg-red-500/15 hover:bg-red-500/25 text-red-400 font-bold text-xs py-2.5 rounded-xl border border-red-500/30">Reset Demo Data</button>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function exportDataJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `irondaily-backup-${getTodayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup downloaded');
+    }
+
+    function confirmResetDemo() {
+      showModal(`
+        <h3 class="text-lg font-bold text-white mb-2">Reset Demo Data?</h3>
+        <p class="text-sm text-app-muted mb-5">This will restore the default habits, templates, and sample workouts.</p>
+        <div class="flex gap-2">
+          <button onclick="closeModal()" class="flex-1 bg-app-bg border border-app-border text-white font-semibold py-2.5 rounded-xl text-sm">Cancel</button>
+          <button onclick="resetDemoNow()" class="flex-1 bg-app-danger text-white font-bold py-2.5 rounded-xl text-sm">Reset</button>
+        </div>
+      `);
+    }
+
+    function resetDemoNow() {
+      state = createSeedData();
+      saveState();
+      closeModal();
+      renderCurrentTab();
+      showToast('Demo data restored');
+    }
+
+    // =========================================================================
+    // MODAL HELPERS
+    // =========================================================================
+    function showModal(html) {
+      document.getElementById('modal-panel').innerHTML = html;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+    }
+
+    function handleModalBackdrop(e) {
+      if (e.target.id === 'modal-overlay') closeModal();
+    }
+
+    // Initial Render
+    renderCurrentTab();
+  </script>
+</body>
+</html>
